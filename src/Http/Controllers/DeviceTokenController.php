@@ -14,20 +14,30 @@ class DeviceTokenController extends BaseApiController
      * Register or update device token
      *
      * Register a new device token or update an existing one for push notifications.
+     * Send the Bearer token of the signed-in account to link the device to it; without
+     * one the device is registered anonymously and only receives broadcast notifications.
      *
      * @bodyParam token string required The FCM device token.
      * @bodyParam platform string The device platform (android, ios).
      * @bodyParam app_version string The app version.
      * @bodyParam device_id string The unique device identifier.
-     * @bodyParam user_type string The user type (customer, admin).
-     * @bodyParam user_id integer The user ID.
      *
      * @group Device Tokens
      */
     public function store(DeviceTokenRequest $request, BaseHttpResponse $response)
     {
+        // The route is public, so the owner must come from the authenticated account,
+        // never from the request body: otherwise anyone could subscribe their device
+        // to another user's push notifications.
+        $data = $request->validated();
+
+        if ($user = $request->user('sanctum')) {
+            $data['user_type'] = $this->getUserType($user);
+            $data['user_id'] = $user->getKey();
+        }
+
         try {
-            $deviceToken = DeviceToken::createOrUpdateToken($request->validated());
+            $deviceToken = DeviceToken::createOrUpdateToken($data);
 
             return $response
                 ->setData([
