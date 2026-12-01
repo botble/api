@@ -68,9 +68,11 @@ class ProfileController extends BaseApiController
                 ->setError()
                 ->setMessage(__('Update failed!'));
         } catch (Exception $ex) {
+            report($ex);
+
             return $response
                 ->setError()
-                ->setMessage($ex->getMessage());
+                ->setMessage(__('Something went wrong. Please try again.'));
         }
     }
 
@@ -128,9 +130,11 @@ class ProfileController extends BaseApiController
                 ->setData(new UserResource($request->user()))
                 ->setMessage(__('Update profile successfully!'));
         } catch (Exception $ex) {
+            report($ex);
+
             return $response
                 ->setError()
-                ->setMessage($ex->getMessage());
+                ->setMessage(__('Something went wrong. Please try again.'));
         }
     }
 
@@ -235,27 +239,15 @@ class ProfileController extends BaseApiController
                 ])
                 ->setMessage(__('Settings updated successfully!'));
         } catch (Exception $ex) {
+            report($ex);
+
             return $response
                 ->setError()
-                ->setMessage($ex->getMessage());
+                ->setMessage(__('Something went wrong. Please try again.'));
         }
     }
 
     /**
      * Get user type based on model class
      */
-    protected function getUserType($user): string
-    {
-        $class = get_class($user);
-
-        if (str_contains($class, 'Customer')) {
-            return 'customer';
-        }
-
-        if (str_contains($class, 'User')) {
-            return 'admin';
-        }
-
-        return 'user';
-    }
 }

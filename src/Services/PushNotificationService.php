@@ -2,6 +2,7 @@
 
 namespace Botble\Api\Services;
 
+use Botble\Api\Facades\ApiHelper;
 use Botble\Api\Models\DeviceToken;
 use Botble\Api\Models\PushNotification;
 use Botble\Api\Models\PushNotificationRecipient;
@@ -320,13 +321,18 @@ class PushNotificationService
             }
 
             if (! file_exists($serviceAccountPath)) {
-                throw new Exception('Service account file not found: ' . $serviceAccountPath);
+                throw new Exception('Service account file not found.');
             }
 
             $serviceAccountJson = json_decode(file_get_contents($serviceAccountPath), true);
 
             if (! $serviceAccountJson) {
                 throw new Exception('Invalid service account JSON file');
+            }
+
+            // The library POSTs a signed JWT to token_uri: never let the file point it elsewhere.
+            if (! ApiHelper::isGoogleTokenUri($serviceAccountJson['token_uri'] ?? null)) {
+                throw new Exception('Invalid token_uri in the service account file');
             }
 
             $credentials = new ServiceAccountCredentials(

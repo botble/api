@@ -13,6 +13,20 @@ use Botble\Base\Http\Controllers\BaseController;
  */
 class BaseApiController extends BaseController
 {
-    // Base functionality for API controllers
     // API enabled check is handled by middleware
+
+    protected function getUserType($user): string
+    {
+        $class = $user::class;
+
+        if (str_contains($class, 'Customer')) {
+            return 'customer';
+        }
+
+        if (str_contains($class, 'User')) {
+            return 'admin';
+        }
+
+        return 'user';
+    }
 }

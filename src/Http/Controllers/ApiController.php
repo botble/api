@@ -2,6 +2,7 @@
 
 namespace Botble\Api\Http\Controllers;
 
+use Botble\Api\Facades\ApiHelper;
 use Botble\Api\Forms\Settings\ApiSettingForm;
 use Botble\Api\Http\Requests\ApiSettingRequest;
 use Botble\Api\Http\Requests\SendNotificationRequest;
@@ -161,6 +162,13 @@ class ApiController extends SettingController
                 }
             }
 
+            if (empty($missingFields) && ! ApiHelper::isGoogleTokenUri($json['token_uri'])) {
+                return $response
+                    ->setError()
+                    ->setMessage('The token_uri in the service account file must be https://oauth2.googleapis.com/token')
+                    ->setCode(422);
+            }
+
             if (! empty($missingFields)) {
                 return $response
                     ->setError()
@@ -182,7 +190,8 @@ class ApiController extends SettingController
             // Generate filename with project ID for better identification
             $projectId = $json['project_id'];
             $timestamp = time();
-            $filename = "firebase/service-account-{$projectId}-{$timestamp}.json";
+            $safeProjectId = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $projectId) ?: 'project';
+            $filename = "firebase/service-account-{$safeProjectId}-{$timestamp}.json";
 
             // Store the file
             Storage::disk('local')->put($filename, $content);

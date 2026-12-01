@@ -2,6 +2,7 @@
 
 namespace Botble\Api\Providers;
 
+use Botble\ACL\Models\User as AdminUser;
 use Botble\Api\Commands\GenerateDocumentationCommand;
 use Botble\Api\Commands\ProcessScheduledNotificationsCommand;
 use Botble\Api\Commands\SendPushNotificationCommand;
@@ -16,8 +17,13 @@ use Botble\Base\PanelSections\PanelSectionItem;
 use Botble\Base\Supports\ServiceProvider;
 use Botble\Base\Traits\LoadAndPublishDataTrait;
 use Botble\Setting\PanelSections\SettingCommonPanelSection;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\AliasLoader;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Events\RouteMatched;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
 class ApiServiceProvider extends ServiceProvider
@@ -56,6 +62,25 @@ class ApiServiceProvider extends ServiceProvider
             ->loadRoutes(['api']);
 
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
+        Sanctum::authenticateAccessTokensUsing(function ($accessToken, bool $isValid): bool {
+            if (! $isValid) {
+                return false;
+            }
+
+            $tokenable = $accessToken->tokenable;
+
+            // API endpoints treat the token owner's id as a customer / member / account id,
+            // so a token owned by an admin user would act as the customer with the same id.
+            if ($tokenable instanceof AdminUser) {
+                return false;
+            }
+
+            // A locked account must lose API access at once, not only at its next login.
+            return ! ($tokenable instanceof Model && ApiHelper::isBlocked($tokenable));
+        });
+
+        $this->registerRateLimiters();
 
         $this->app['events']->listen(RouteMatched::class, function () {
             // Always add the API enabled middleware first
@@ -115,5 +140,21 @@ class ApiServiceProvider extends ServiceProvider
     protected function getPath(?string $path = null): string
     {
         return __DIR__ . '/../..' . ($path ? '/' . ltrim($path, '/') : '');
+    }
+
+    protected function registerRateLimiters(): void
+    {
+        // Keyed by email + IP like the web login: many visitors can share one IP (mobile
+        // carriers, or Cloudflare when the server does not restore the visitor IP), so a
+        // per-IP limit alone would lock out real customers.
+        RateLimiter::for('api-auth', function (Request $request) {
+            $email = $request->input('email');
+
+            return Limit::perMinute(10)->by(Str::lower(trim(is_string($email) ? $email : '')) . '|' . $request->ip());
+        });
+
+        RateLimiter::for('api-register', fn (Request $request) => Limit::perMinute(20)->by($request->ip()));
+
+        RateLimiter::for('api-public', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
     }
 }

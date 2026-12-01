@@ -50,9 +50,11 @@ class DeviceTokenController extends BaseApiController
                 ])
                 ->setMessage('Device token registered successfully');
         } catch (Exception $e) {
+            report($e);
+
             return $response
                 ->setError()
-                ->setMessage('Failed to register device token: ' . $e->getMessage())
+                ->setMessage('Failed to register device token.')
                 ->setCode(500);
         }
     }
@@ -246,21 +248,5 @@ class DeviceTokenController extends BaseApiController
         $deviceToken->deactivate();
 
         return $response->setMessage('Device token deactivated successfully');
-    }
-
-    protected function getUserType($user): string
-    {
-        // Determine user type based on the model class
-        $class = get_class($user);
-
-        if (str_contains($class, 'Customer')) {
-            return 'customer';
-        }
-
-        if (str_contains($class, 'User')) {
-            return 'admin';
-        }
-
-        return 'user';
     }
 }

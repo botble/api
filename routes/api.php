@@ -1,5 +1,6 @@
 <?php
 
+use Botble\Api\Http\Middleware\EnsureAccountApiAvailable;
 use Illuminate\Support\Facades\Route;
 
 Route::group([
@@ -7,18 +8,22 @@ Route::group([
     'namespace' => 'Botble\Api\Http\Controllers',
     'middleware' => ['api'],
 ], function () {
-    Route::post('register', 'AuthenticationController@register');
-    Route::post('login', 'AuthenticationController@login');
+    // Public endpoints are rate limited (limiters in ApiServiceProvider) to stop password
+    // guessing, account enumeration and email flooding.
+    Route::middleware(EnsureAccountApiAvailable::class)->group(function (): void {
+        Route::post('register', 'AuthenticationController@register')->middleware('throttle:api-register');
+        Route::post('login', 'AuthenticationController@login')->middleware('throttle:api-auth');
 
-    Route::post('email/check', 'AuthenticationController@checkEmail');
+        Route::post('email/check', 'AuthenticationController@checkEmail')->middleware('throttle:api-public');
 
-    Route::post('password/forgot', 'ForgotPasswordController@sendResetLinkEmail');
+        Route::post('password/forgot', 'ForgotPasswordController@sendResetLinkEmail')->middleware('throttle:api-auth');
 
-    Route::post('resend-verify-account-email', 'VerificationController@resend');
-    Route::post('resend-email-verification', 'VerificationController@resend');
+        Route::post('resend-verify-account-email', 'VerificationController@resend')->middleware('throttle:api-auth');
+        Route::post('resend-email-verification', 'VerificationController@resend')->middleware('throttle:api-auth');
+    });
 
     // Device token management (public endpoints)
-    Route::post('device-tokens', 'DeviceTokenController@store');
+    Route::post('device-tokens', 'DeviceTokenController@store')->middleware('throttle:api-public');
 
     Route::group(['middleware' => ['auth:sanctum']], function () {
         Route::get('logout', 'AuthenticationController@logout');

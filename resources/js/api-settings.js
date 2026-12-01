@@ -349,7 +349,7 @@ $(() => {
 
         // Generate a 32-character random string
         for (let i = 0; i < 32; i++) {
-            result += chars.charAt(Math.floor(Math.random() * chars.length));
+            result += chars.charAt(crypto.getRandomValues(new Uint32Array(1))[0] % chars.length);
         }
 
         return result;

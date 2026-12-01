@@ -14,7 +14,6 @@ class ApiSettingRequest extends Request
             'api_key' => ['nullable', 'string', 'max:255'],
             'push_notifications_enabled' => [new OnOffRule()],
             'fcm_project_id' => ['nullable', 'string', 'max:255'],
-            'fcm_service_account_path' => ['nullable', 'string', 'max:500'],
         ];
     }
 
@@ -36,10 +35,6 @@ class ApiSettingRequest extends Request
             'fcm_project_id' => [
                 'description' => 'Firebase project ID',
                 'example' => 'my-firebase-project',
-            ],
-            'fcm_service_account_path' => [
-                'description' => 'Path to Firebase service account JSON file',
-                'example' => 'firebase/service-account.json',
             ],
         ];
     }

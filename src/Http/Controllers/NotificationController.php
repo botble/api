@@ -250,20 +250,4 @@ class NotificationController extends BaseApiController
 
         return $response->setMessage('Notification deleted successfully');
     }
-
-    protected function getUserType($user): string
-    {
-        // Determine user type based on the model class
-        $class = $user::class;
-
-        if (str_contains($class, 'Customer')) {
-            return 'customer';
-        }
-
-        if (str_contains($class, 'User')) {
-            return 'admin';
-        }
-
-        return 'user';
-    }
 }

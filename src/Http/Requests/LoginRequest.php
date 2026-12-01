@@ -11,6 +11,7 @@ class LoginRequest extends Request
         return [
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
+            'token_name' => ['nullable', 'string', 'max:120'],
         ];
     }
 

@@ -7,6 +7,7 @@ use Botble\Api\Facades\ApiHelper;
 use Botble\Api\Http\Requests\CheckEmailRequest;
 use Botble\Api\Http\Requests\LoginRequest;
 use Botble\Api\Http\Requests\RegisterRequest;
+use Botble\Api\Models\DeviceToken;
 use Botble\Base\Http\Responses\BaseHttpResponse;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -49,6 +50,14 @@ class AuthenticationController extends BaseApiController
      */
     public function register(RegisterRequest $request, BaseHttpResponse $response)
     {
+        // Products hook this to honour their own "allow registration" setting.
+        if (! apply_filters('api_registration_enabled', true)) {
+            return $response
+                ->setError()
+                ->setCode(403)
+                ->setMessage(__('Registration is disabled.'));
+        }
+
         $request->merge(['password' => Hash::make($request->input('password'))]);
 
         if (! $request->has('name')) {
@@ -106,6 +115,15 @@ class AuthenticationController extends BaseApiController
         ) {
             $user = $request->user(ApiHelper::guard());
 
+            if (ApiHelper::isBlocked($user)) {
+                Auth::guard(ApiHelper::guard())->logout();
+
+                return $response
+                    ->setError()
+                    ->setCode(403)
+                    ->setMessage(__('Your account has been locked, please contact the administrator.'));
+            }
+
             if (empty($user->confirmed_at)) {
                 Auth::guard(ApiHelper::guard())->logout();
 
@@ -139,7 +157,14 @@ class AuthenticationController extends BaseApiController
             abort(401);
         }
 
-        $request->user()->tokens()->delete();
+        $user = $request->user();
+
+        $user->tokens()->delete();
+
+        // Logout signs out every device, so stop sending this account's pushes to them too.
+        DeviceToken::query()
+            ->forUser($this->getUserType($user), $user->getKey())
+            ->update(['user_type' => null, 'user_id' => null]);
 
         return $response
             ->setMessage(__('You have been successfully logged out!'));
@@ -162,25 +187,11 @@ class AuthenticationController extends BaseApiController
      */
     public function checkEmail(CheckEmailRequest $request, BaseHttpResponse $response)
     {
-        $user = ApiHelper::newModel()->where('email', $request->input('email'))->first();
-
-        $data = [
-            'exists' => (bool) $user,
-        ];
-
-        if ($user) {
-            $data['user'] = [];
-
-            if ($user->first_name || $user->last_name) {
-                $data['user']['first_name'] = $user->first_name;
-                $data['user']['last_name'] = $user->last_name;
-            }
-
-            $data['user']['name'] = $user->name;
-            $data['user']['email'] = $user->email;
-        }
-
+        // Only say whether the account exists: the name of the account owner must not be
+        // readable by anyone who knows (or guesses) an email address.
         return $response
-            ->setData($data);
+            ->setData([
+                'exists' => ApiHelper::newModel()->where('email', $request->input('email'))->exists(),
+            ]);
     }
 }

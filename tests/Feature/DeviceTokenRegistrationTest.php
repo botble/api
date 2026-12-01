@@ -4,6 +4,7 @@ namespace Botble\Api\Tests\Feature;
 
 use Botble\ACL\Models\User;
 use Botble\Api\Models\DeviceToken;
+use Botble\Member\Models\Member;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -49,7 +50,17 @@ class DeviceTokenRegistrationTest extends TestCase
 
     public function test_authenticated_request_is_linked_to_the_token_owner_not_the_body(): void
     {
-        $owner = $this->createUser();
+        if (! class_exists(Member::class)) {
+            $this->markTestSkipped('Member plugin is not installed.');
+        }
+
+        $owner = Member::query()->forceCreate([
+            'first_name' => 'Token',
+            'last_name' => 'Owner',
+            'email' => 'device-owner-' . Str::lower(Str::random(10)) . '@example.com',
+            'password' => 'password',
+            'confirmed_at' => now(),
+        ]);
         $victim = $this->createUser();
         $fcmToken = 'device-' . Str::random(20);
 
@@ -63,7 +74,7 @@ class DeviceTokenRegistrationTest extends TestCase
 
         $deviceToken = DeviceToken::query()->where('token', $fcmToken)->firstOrFail();
 
-        $this->assertSame('admin', $deviceToken->user_type);
+        $this->assertSame('user', $deviceToken->user_type);
         $this->assertEquals($owner->getKey(), $deviceToken->user_id);
     }
 

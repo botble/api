@@ -18,7 +18,7 @@ class ApiKeyMiddleware
         $apiKey = ApiHelper::getApiKey();
         $requestApiKey = $request->header('X-API-KEY');
 
-        if (! $requestApiKey || $requestApiKey !== $apiKey) {
+        if (! is_string($requestApiKey) || ! hash_equals($apiKey, $requestApiKey)) {
             return response()->json([
                 'message' => 'Invalid or missing API key. Please provide a valid X-API-KEY header.',
                 'error' => 'Unauthorized',
