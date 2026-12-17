@@ -80,7 +80,8 @@ class ProfileController extends BaseApiController
      * Update profile
      *
      * @bodyParam name string required Name.
-     * @bodyParam email string Email.
+     * @bodyParam email string Email. A new address needs old_password.
+     * @bodyParam old_password string The current password, required to change the email.
      * @bodyParam dob date nullable Date of birth (format: Y-m-d).
      * @bodyParam gender string Gender (male, female, other).
      * @bodyParam description string Description
@@ -120,6 +121,22 @@ class ProfileController extends BaseApiController
 
         try {
             $data = $validator->validated();
+
+            // The email is where password resets go: changing it needs the current password, so
+            // a leaked token alone cannot take the account over.
+            $newEmail = $data['email'] ?? null;
+
+            if (
+                $newEmail
+                && strcasecmp((string) $newEmail, (string) $user->email) !== 0
+                && ! Hash::check((string) $request->input('old_password'), $user->getAuthPassword())
+            ) {
+                return $response
+                    ->setError()
+                    ->setCode(422)
+                    ->setMessage(__('Current password is not valid!'));
+            }
+
             $user->fill($data);
             if (! empty($data['dob'])) {
                 $user->dob = Carbon::parse($data['dob']);
