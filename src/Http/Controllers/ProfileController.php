@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class ProfileController extends BaseApiController
@@ -125,10 +126,10 @@ class ProfileController extends BaseApiController
             // The email is where password resets go: changing it needs the current password, so
             // a leaked token alone cannot take the account over.
             $newEmail = $data['email'] ?? null;
+            $emailChanged = $newEmail && strcasecmp((string) $newEmail, (string) $user->email) !== 0;
 
             if (
-                $newEmail
-                && strcasecmp((string) $newEmail, (string) $user->email) !== 0
+                $emailChanged
                 && ! Hash::check((string) $request->input('old_password'), $user->getAuthPassword())
             ) {
                 return $response
@@ -141,7 +142,26 @@ class ProfileController extends BaseApiController
             if (! empty($data['dob'])) {
                 $user->dob = Carbon::parse($data['dob']);
             }
+
+            // Like after a sign-up: nobody has proved the new address yet. This token keeps working.
+            $needsVerification = $emailChanged
+                && ApiHelper::getConfig('verify_email')
+                && array_key_exists('confirmed_at', $user->getAttributes())
+                && method_exists($user, 'sendEmailVerificationNotification');
+
+            if ($needsVerification) {
+                $user->confirmed_at = null;
+
+                if (array_key_exists('email_verify_token', $user->getAttributes())) {
+                    $user->email_verify_token = Hash::make(Str::random(32));
+                }
+            }
+
             $user->save();
+
+            if ($needsVerification) {
+                rescue(fn () => $user->sendEmailVerificationNotification());
+            }
 
             return $response
                 ->setData(new UserResource($request->user()))
