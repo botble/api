@@ -6,6 +6,7 @@ use Botble\ACL\Traits\SendsPasswordResetEmails;
 use Botble\Api\Facades\ApiHelper;
 use Botble\Api\Http\Requests\ForgotPasswordRequest;
 use Illuminate\Support\Facades\Password;
+use Throwable;
 
 class ForgotPasswordController extends BaseApiController
 {
@@ -27,9 +28,16 @@ class ForgotPasswordController extends BaseApiController
         // We will send the password reset link to this user. Once we have attempted
         // to send the link, we will examine the response then see the message we
         // need to show to the user. Finally, we'll send out a proper response.
-        $response = $this->broker()->sendResetLink(
-            $request->only('email')
-        );
+        try {
+            $response = $this->broker()->sendResetLink(
+                $request->only('email')
+            );
+        } catch (Throwable $exception) {
+            // The link was made for an account that exists: the app has nothing to correct.
+            report($exception);
+
+            $response = Password::RESET_LINK_SENT;
+        }
 
         return $response == Password::RESET_LINK_SENT
             ? $this->sendResetLinkResponse($request, $response)

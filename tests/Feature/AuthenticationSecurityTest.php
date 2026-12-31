@@ -8,11 +8,15 @@ use Botble\Api\Models\DeviceToken;
 use Botble\Api\Services\PushNotificationService;
 use Botble\Member\Models\Member;
 use Exception;
+use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Password;
+use Mockery;
 use ReflectionMethod;
+use RuntimeException;
 use Tests\TestCase;
 
 class AuthenticationSecurityTest extends TestCase
@@ -253,6 +257,19 @@ class AuthenticationSecurityTest extends TestCase
 
         $this->postJson('api/v1/device-tokens', ['token' => 'key-test-' . Str::random(10)], ['X-API-KEY' => 'correct-key'])
             ->assertOk();
+    }
+
+    public function test_a_reset_mail_that_cannot_be_sent_is_not_a_server_error(): void
+    {
+        $this->useMemberModel();
+        $member = $this->createMember();
+
+        Password::shouldReceive('broker')->andReturn($broker = Mockery::mock(PasswordBroker::class));
+        $broker->shouldReceive('sendResetLink')->once()->andThrow(new RuntimeException('Connection could not be established'));
+
+        $this->postJson('api/v1/password/forgot', ['email' => $member->email])
+            ->assertOk()
+            ->assertJsonPath('message', trans(PasswordBroker::RESET_LINK_SENT));
     }
 
     protected function createAdmin(): User
