@@ -101,6 +101,8 @@ class DeviceTokenController extends BaseApiController
      */
     public function update(Request $request, int|string $id, BaseHttpResponse $response)
     {
+        $data = $request->validate(DeviceTokenRequest::deviceRules());
+
         $user = $request->user();
 
         if (! $user) {
@@ -123,7 +125,7 @@ class DeviceTokenController extends BaseApiController
                 ->setCode(404);
         }
 
-        $deviceToken->update($request->only(['platform', 'app_version', 'device_id']));
+        $deviceToken->update($data);
         $deviceToken->markAsUsed();
 
         return $response

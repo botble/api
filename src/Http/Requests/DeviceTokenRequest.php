@@ -10,6 +10,13 @@ class DeviceTokenRequest extends Request
     {
         return [
             'token' => ['required', 'string', 'max:255'],
+            ...static::deviceRules(),
+        ];
+    }
+
+    public static function deviceRules(): array
+    {
+        return [
             'platform' => ['nullable', 'string', 'in:android,ios'],
             'app_version' => ['nullable', 'string', 'max:50'],
             'device_id' => ['nullable', 'string', 'max:255'],

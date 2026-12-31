@@ -136,6 +136,42 @@ class DeviceTokenRegistrationTest extends TestCase
         $this->assertSame(count($sent), $service->getDeviceTokensCount()['customers']);
     }
 
+    public function test_an_update_is_validated_like_a_registration(): void
+    {
+        if (! class_exists(Member::class)) {
+            $this->markTestSkipped('Member plugin is not installed.');
+        }
+
+        $owner = Member::query()->forceCreate([
+            'first_name' => 'Token',
+            'last_name' => 'Owner',
+            'email' => 'device-update-' . Str::lower(Str::random(10)) . '@example.com',
+            'password' => 'password',
+            'confirmed_at' => now(),
+        ]);
+        $device = DeviceToken::query()->create([
+            'token' => 'device-' . Str::random(20),
+            'platform' => 'android',
+            'user_type' => 'user',
+            'user_id' => $owner->getKey(),
+            'is_active' => true,
+        ]);
+        $url = 'api/v1/device-tokens/' . $device->getKey();
+        $this->withToken($owner->createToken('test')->plainTextToken);
+
+        foreach ([['platform' => 'windows'], ['app_version' => ['1.0']], ['device_id' => Str::random(300)]] as $data) {
+            $this->putJson($url, $data)->assertUnprocessable();
+        }
+
+        $this->assertSame('android', $device->refresh()->platform);
+
+        $this->putJson($url, ['platform' => 'ios', 'app_version' => '2.0', 'user_id' => 999999])->assertOk();
+
+        $device->refresh();
+        $this->assertSame(['ios', '2.0'], [$device->platform, $device->app_version]);
+        $this->assertEquals($owner->getKey(), $device->user_id);
+    }
+
     protected function createUser(): User
     {
         $suffix = Str::lower(Str::random(10));
