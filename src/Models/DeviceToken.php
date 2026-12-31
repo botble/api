@@ -59,6 +59,17 @@ class DeviceToken extends BaseModel
         return $query->where('platform', $platform);
     }
 
+    /**
+     * "customer" is every account that is not staff: only shops sign in a model named Customer, members and
+     * accounts of other sites register their devices as "user".
+     */
+    public function scopeForUserType($query, string $userType)
+    {
+        return $userType === 'customer'
+            ? $query->where('user_type', '!=', 'admin')
+            : $query->where('user_type', $userType);
+    }
+
     public function scopeForUser($query, string $userType, int|string $userId)
     {
         return $query->where('user_type', $userType)->where('user_id', $userId);

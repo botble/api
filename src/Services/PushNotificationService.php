@@ -65,7 +65,7 @@ class PushNotificationService
     {
         $tokens = DeviceToken::query()
             ->active()
-            ->where('user_type', $userType)
+            ->forUserType($userType)
             ->get();
 
         if ($tokens->isEmpty()) {
@@ -413,7 +413,7 @@ class PushNotificationService
             'total' => DeviceToken::query()->active()->count(),
             'android' => DeviceToken::query()->active()->forPlatform('android')->count(),
             'ios' => DeviceToken::query()->active()->forPlatform('ios')->count(),
-            'customers' => DeviceToken::query()->active()->where('user_type', 'customer')->count(),
+            'customers' => DeviceToken::query()->active()->forUserType('customer')->count(),
         ];
     }
 

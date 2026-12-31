@@ -4,6 +4,7 @@ namespace Botble\Api\Tests\Feature;
 
 use Botble\ACL\Models\User;
 use Botble\Api\Models\DeviceToken;
+use Botble\Api\Services\PushNotificationService;
 use Botble\Member\Models\Member;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
@@ -102,6 +103,37 @@ class DeviceTokenRegistrationTest extends TestCase
 
         $this->assertSame('admin', $deviceToken->user_type);
         $this->assertEquals($owner->getKey(), $deviceToken->user_id);
+    }
+
+    public function test_devices_of_every_account_but_staff_are_customer_devices(): void
+    {
+        $tokens = [];
+
+        foreach (['customer', 'user', 'admin', null] as $type) {
+            $tokens[$type ?? 'anonymous'] = DeviceToken::query()->create([
+                'token' => 'audience-' . Str::random(20),
+                'platform' => 'android',
+                'user_type' => $type,
+                'user_id' => $type ? 1 : null,
+                'is_active' => true,
+            ])->token;
+        }
+
+        $sent = [];
+        $service = $this->getMockBuilder(PushNotificationService::class)->onlyMethods(['sendToDeviceTokens'])->getMock();
+        $service->expects($this->once())->method('sendToDeviceTokens')->willReturnCallback(function ($devices) use (&$sent): array {
+            $sent = $devices->pluck('token')->all();
+
+            return ['success' => true];
+        });
+
+        $service->sendToUserType('customer', ['title' => 'Sale', 'message' => 'Today']);
+
+        $this->assertContains($tokens['customer'], $sent);
+        $this->assertContains($tokens['user'], $sent);
+        $this->assertNotContains($tokens['admin'], $sent);
+        $this->assertNotContains($tokens['anonymous'], $sent);
+        $this->assertSame(count($sent), $service->getDeviceTokensCount()['customers']);
     }
 
     protected function createUser(): User
